@@ -138,12 +138,12 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;line-height:1.7;mar
     </div>
   </section>
 
-  <div class="loading" id="loading"><div class="spinner"></div>Đang lấy bài và dịch…</div>
+  <div class="loading" id="loading"><div class="spinner"></div><span id="loadingText">Đang lấy bài và dịch…</span></div>
 
   <article class="card" id="reader">
     <div class="reader-top">
       <div class="meta" id="meta"></div>
-      <button class="close-btn" id="closeReader">← Trang chủ</button>
+      <button class="close-btn" id="closeReader">Đóng</button>
     </div>
     <h2 id="titleVi"></h2>
     <p id="titleOrig"></p>
@@ -160,7 +160,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;line-height:1.7;mar
 </div>
 
 <nav class="toolbar" id="toolbar">
-  <button id="closeToolbar">← Đóng</button>
+  <button id="closeToolbar">Đóng</button>
   <button id="copyBtn">Sao chép</button>
   <button id="txtBtn">Tải .txt</button>
   <a id="origLink" href="#" target="_blank" rel="noopener">Bài gốc</a>
@@ -280,8 +280,23 @@ async function translateChunk(text){
 }
 async function translateText(text){
   const chunks=splitChunks(cleanText(text));
-  const out=[];
-  for(const c of chunks)out.push(await translateChunk(c));
+  const out=new Array(chunks.length);
+  let next=0,done=0;
+  const showProgress=()=>{
+    const el=$("loadingText");
+    if(el)el.textContent=chunks.length>1
+      ?"Đang dịch bài dài… "+done+"/"+chunks.length+" phần ("+Math.round(done/chunks.length*100)+"%)"
+      :"Đang lấy bài và dịch…";
+  };
+  showProgress();
+  async function worker(){
+    while(next<chunks.length){
+      const i=next++;
+      out[i]=await translateChunk(chunks[i]);
+      done++;showProgress();
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(3,chunks.length)},worker));
   return out.join("\n\n");
 }
 function renderBody(text){
