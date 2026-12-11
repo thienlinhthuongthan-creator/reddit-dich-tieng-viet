@@ -188,9 +188,12 @@ async function fetchPost(id){
     "https://arctic-shift.photon-reddit.com/api/posts/ids?ids="+encodeURIComponent(id),
     "https://api.pullpush.io/reddit/search/submission/?ids="+encodeURIComponent(id)
   ];
-  for(const src of sources){
+  const urls=[...sources,
+    "https://api.allorigins.win/raw?url="+encodeURIComponent(sources[0]),
+    "https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(sources[0])];
+  for(const src of urls){
     try{
-      const d=await fetchJson(src);
+      const d=await fetchJson(src,30000);
       const p=d&&d.data&&d.data[0];
       if(p&&(p.title||p.selftext))return p;
     }catch(e){/* thử nguồn sau */}
@@ -220,10 +223,37 @@ function splitChunks(text,max=1100){
   return chunks;
 }
 async function translateChunk(text){
-  const url="https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q="+encodeURIComponent(text);
-  const d=await fetchJson(url,25000);
-  if(!Array.isArray(d)||!Array.isArray(d[0]))throw new Error("Dịch không thành công");
-  return d[0].map(seg=>seg&&seg[0]?seg[0]:"").join("");
+  const q=encodeURIComponent(text);
+  const attempts=[
+    async()=>{
+      const d=await fetchJson("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q="+q,25000);
+      if(!Array.isArray(d)||!Array.isArray(d[0]))throw new Error("bad");
+      return d[0].map(seg=>seg&&seg[0]?seg[0]:"").join("");
+    },
+    async()=>{
+      const d=await fetchJson("https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=vi&q="+q,25000);
+      if(Array.isArray(d)&&d[0]&&typeof d[0][0]==="string")return d[0][0];
+      if(Array.isArray(d)&&typeof d[0]==="string")return d[0];
+      throw new Error("bad");
+    },
+    async()=>{
+      const target="https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q="+q;
+      const d=await fetchJson("https://api.allorigins.win/raw?url="+encodeURIComponent(target),30000);
+      if(!Array.isArray(d)||!Array.isArray(d[0]))throw new Error("bad");
+      return d[0].map(seg=>seg&&seg[0]?seg[0]:"").join("");
+    },
+    async()=>{
+      const target="https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q="+q;
+      const d=await fetchJson("https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(target),30000);
+      if(!Array.isArray(d)||!Array.isArray(d[0]))throw new Error("bad");
+      return d[0].map(seg=>seg&&seg[0]?seg[0]:"").join("");
+    }
+  ];
+  let lastErr=null;
+  for(const fn of attempts){
+    try{const out=await fn();if(out&&out.trim())return out}catch(e){lastErr=e}
+  }
+  throw lastErr||new Error("Dịch không thành công");
 }
 async function translateText(text){
   const chunks=splitChunks(cleanText(text));
@@ -330,7 +360,13 @@ async function goFromLink(){
       return;
     }
     const sourceUrl=post.permalink?"https://www.reddit.com"+post.permalink:url;
-    await translateAndShow(post,sourceUrl,id);
+    try{
+      await translateAndShow(post,sourceUrl,id);
+    }catch(e){
+      $("mTitle").value=cleanText(post.title);
+      $("mBody").value=cleanText(post.selftext);
+      throw new Error("Em lấy được bài rồi nhưng chỗ dịch đang không trả lời. Em đã điền sẵn nội dung gốc vào ô thủ công ở dưới, chị bấm Dịch nội dung này để thử lại nha.");
+    }
     $("link").value="";syncClear();
   }catch(e){
     showErr("Có trục trặc khi lấy bài hoặc dịch: "+(e&&e.message?e.message:e)+". Chị thử lại, hoặc dán nội dung thủ công ở dưới nha.");
