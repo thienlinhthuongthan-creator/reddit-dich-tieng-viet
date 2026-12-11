@@ -327,13 +327,11 @@ function looksVietnamese(out,src){
 async function aiTranslateChunk(text){
   const prompt="Dịch đoạn văn sau sang tiếng Việt thật hay, tự nhiên như người Việt viết, giữ nguyên ý, cảm xúc, đoạn văn và danh sách nếu có. Xưng hô chọn sao cho hợp ngữ cảnh và nhất quán trong cả đoạn, không bắt buộc một kiểu xưng hô nào. Không thêm ý, không bỏ ý, không giảng giải. Thuật ngữ Luật Giả Định dịch nhất quán: manifestation = sự hiển lộ, consciousness = ý thức, the Law = Luật, the 3D = thế giới 3D, assumption = giả định, state = trạng thái, SP = người mình thương (giữ nguyên SP nếu ngữ cảnh rõ). Chỉ trả bản dịch tiếng Việt.\n\n---\n"+text;
   const attempts=[
-    ["JarvisClaw","https://api.jarvisclaw.ai/v1/chat/completions","auto/free"],
-    ["OpenCode Zen","https://opencode.ai/zen/v1/chat/completions","deepseek-v4.1-flash-free"],
-    ["OpenCode Zen","https://opencode.ai/zen/v1/chat/completions","mimo-v2.6-flash-free"],
-    ["OVH","https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions","Qwen3.5-9B"],
-    ["OVH","https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions","Mistral-Small-3.2-24B-Instruct-2506"],
     ["LLM7","https://api.llm7.io/v1/chat/completions","gemma4:31b"],
     ["LLM7","https://api.llm7.io/v1/chat/completions","gpt-oss:120b"],
+    ["OVH","https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions","Qwen3.5-9B"],
+    ["OpenCode Zen","https://opencode.ai/zen/v1/chat/completions","deepseek-v4.1-flash-free"],
+    ["JarvisClaw","https://api.jarvisclaw.ai/v1/chat/completions","auto/free"],
     ["Pollinations","https://text.pollinations.ai/openai","openai-fast"],
     ["LLM7","https://api.llm7.io/v1/chat/completions","gpt-oss:20b"]
   ];
