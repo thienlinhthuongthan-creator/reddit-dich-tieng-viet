@@ -318,8 +318,9 @@ function looksVietnamese(out,src){
 async function aiTranslateChunk(text){
   const prompt="Dịch đoạn văn sau sang tiếng Việt thật hay, tự nhiên như người Việt viết, giữ nguyên ý, cảm xúc, đoạn văn và danh sách nếu có. Xưng hô chọn sao cho hợp ngữ cảnh và nhất quán trong cả đoạn, không bắt buộc một kiểu xưng hô nào. Không thêm ý, không bỏ ý, không giảng giải. Thuật ngữ Luật Giả Định dịch nhất quán: manifestation = sự hiển lộ, consciousness = ý thức, the Law = Luật, the 3D = thế giới 3D, assumption = giả định, state = trạng thái, SP = người mình thương (giữ nguyên SP nếu ngữ cảnh rõ). Chỉ trả bản dịch tiếng Việt.\n\n---\n"+text;
   const attempts=[
-    ["https://api.llm7.io/v1/chat/completions","gpt-oss:20b"],
     ["https://api.llm7.io/v1/chat/completions","gemma4:31b"],
+    ["https://api.llm7.io/v1/chat/completions","gpt-oss:120b"],
+    ["https://api.llm7.io/v1/chat/completions","gpt-oss:20b"],
     ["https://text.pollinations.ai/openai","openai-fast"],
     ["https://api.llm7.io/v1/chat/completions","mistral-Nemo-Instruct-2407"]
   ];
@@ -327,7 +328,8 @@ async function aiTranslateChunk(text){
   for(const [url,model] of attempts){
     try{
       const out=await aiCall(url,model,prompt);
-      if(looksVietnamese(out,text))return out;
+      const fixed=out.replace(/sự biểu hiện/gi,"sự hiển lộ").replace(/Luật pháp/g,"Luật");
+      if(looksVietnamese(fixed,text))return fixed;
       lastErr=new Error("bad output");
     }catch(e){lastErr=e}
   }
@@ -389,7 +391,7 @@ function openPost(p,fromCache){
   $("meta").innerHTML=
     (p.subreddit?"r/"+esc(p.subreddit):"Bài dán thủ công")+
     (p.author?" · u/"+esc(p.author):"")+
-    (fromCache?'<span class="badge">Đã lưu</span>':"");
+    (fromCache?'<span class="badge">Đã lưu</span>':"")+(p.translateMode?'<span class="badge">'+(p.translateMode==="ai"?"Dịch AI":"Google Translate")+"</span>":"");
   $("titleVi").textContent=p.titleVi||"";
   $("titleOrig").textContent=p.titleOriginal||"";
   $("bodyVi").innerHTML=renderBody(p.bodyVi);
