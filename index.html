@@ -94,8 +94,8 @@ h2.sec{font-size:18px;margin:26px 2px 4px}
 .theme-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .theme-grid label{font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bottom:6px}
 input[type=color]{width:100%;height:46px;border:1.5px solid var(--outline);border-radius:14px;background:var(--surface2);padding:4px;cursor:pointer}
-.swatches{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-.swatch{width:44px;height:44px;border-radius:50%;padding:0;border:2px solid var(--outline)}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:14px}
+.swatch{min-height:46px;border-radius:16px;padding:8px 10px;border:1.5px solid var(--outline);font-size:13px;font-weight:700;text-align:left}
 footer{color:var(--muted);font-size:12.5px;text-align:center;line-height:1.7;margin-top:34px}
 </style>
 </head>
@@ -461,8 +461,24 @@ const PRESETS=[
   {name:"Kem sữa",bg:"#fff8ec",text:"#5c4632"},
   {name:"Tím nhạt",bg:"#f4f0ff",text:"#44336b"},
   {name:"Mint",bg:"#ecfbf4",text:"#1f4d3a"},
-  {name:"Đêm navy",bg:"#10263f",text:"#eaf5ff"},
-  {name:"Đen",bg:"#101012",text:"#f2f2f2"}
+  {name:"Giấy ngà",bg:"#fdfbf7",text:"#1e293b"},
+  {name:"Xám dịu",bg:"#f8f9fa",text:"#2b2d42"},
+  {name:"Đào trời",bg:"#fff1e5",text:"#294a68"},
+  {name:"Hoa hồng",bg:"#f9e9eb",text:"#5c2e47"},
+  {name:"Oải hương",bg:"#f3eff8",text:"#3f365c"},
+  {name:"Xanh bột",bg:"#f3f8fc",text:"#294a68"},
+  {name:"Xuân xanh",bg:"#faf1e5",text:"#2f4a3a"},
+  {name:"Sage",bg:"#f3f4ec",text:"#26382a"},
+  {name:"Đất nung",bg:"#faf1e8",text:"#2e211d"},
+  {name:"Hồng rừng",bg:"#f7ecea",text:"#20372f"},
+  {name:"Vàng bơ",bg:"#fff9db",text:"#4a3f16"},
+  {name:"Biển đêm",bg:"#10263f",text:"#eaf5ff"},
+  {name:"Rừng đêm",bg:"#12261e",text:"#e6f4ec"},
+  {name:"Tím đêm",bg:"#211a3a",text:"#efeaff"},
+  {name:"Hồng đêm",bg:"#2b1622",text:"#ffeaf2"},
+  {name:"Than chì",bg:"#1e222a",text:"#e2e8f0"},
+  {name:"Đen vàng",bg:"#17150f",text:"#f5e6b8"},
+  {name:"Cà phê",bg:"#211713",text:"#f7e8dc"}
 ];
 function luminance(hex){
   const n=parseInt(hex.slice(1),16),r=n>>16&255,g=n>>8&255,b=n&255;
@@ -480,7 +496,7 @@ function applyTheme(bg,text,save=true){
   document.querySelector('meta[name="theme-color"]').setAttribute("content",bg);
   if(save)try{localStorage.setItem(LS_THEME,JSON.stringify({bg,text}))}catch(e){}
 }
-$("swatches").innerHTML=PRESETS.map((p,i)=>'<button class="swatch" data-preset="'+i+'" title="'+p.name+'" aria-label="'+p.name+'" style="background:linear-gradient(135deg,'+p.bg+' 50%,'+p.text+' 50%)"></button>').join("");
+$("swatches").innerHTML=PRESETS.map((p,i)=>'<button class="swatch" data-preset="'+i+'" title="'+p.name+'" aria-label="Màu '+p.name+'" style="background:'+p.bg+';color:'+p.text+'">Aa '+p.name+'</button>').join("");
 $("swatches").querySelectorAll("[data-preset]").forEach(el=>el.onclick=()=>{
   const p=PRESETS[+el.dataset.preset];applyTheme(p.bg,p.text);toast("Đã đổi màu "+p.name);
 });
