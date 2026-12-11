@@ -64,6 +64,7 @@ button:disabled{opacity:.55;cursor:default}
 #bodyVi blockquote{margin:0 0 1.1em;padding:4px 0 4px 16px;border-left:3px solid var(--pink);color:var(--muted)}
 #bodyVi ul,#bodyVi ol{margin:0 0 1.1em;padding-left:1.4em}
 #bodyVi li{margin:.35em 0}
+#bodyVi hr{border:0;border-top:2px solid var(--outline);margin:1.6em auto;width:55%;border-radius:2px}
 .toolbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:40;
   display:none;gap:6px;background:var(--surface);border:1px solid var(--outline);border-radius:20px;
   box-shadow:var(--shadow);padding:8px;max-width:calc(100vw - 20px)}
@@ -377,18 +378,37 @@ async function translateText(text){
   return out.join("\n\n");
 }
 function renderBody(text){
-  const lines=String(text||"").split("\n");
-  let html="",list=null;
+  const lines=String(text||"").replace(/\r\n/g,"\n").split("\n");
+  let html="",list=null,lastWasHr=false;
   const closeList=()=>{if(list){html+="</"+list+">";list=null}};
-  const inline=s=>esc(s).replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>").replace(/(^|\W)\*([^*\n]+)\*/g,"$1<em>$2</em>");
-  for(const raw of lines){
-    const line=raw.trim();
-    if(!line){closeList();continue}
+  const inline=s=>esc(s).replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>").replace(/(^|\W)\*([^*]+)\*/g,"$1<em>$2</em>").replace(/`([^`]+)`/g,"$1");
+  const nextNonBlank=i=>{for(let j=i+1;j<lines.length;j++){const t=lines[j].trim();if(t)return t}return ""};
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i].trim();
+    if(!line)continue;
     let m;
-    if(m=line.match(/^#{1,3}\s+(.*)/)){closeList();html+="<h3>"+inline(m[1])+"</h3>"}
+    if(/^[-=_*~•·]{3,}$/.test(line.replace(/\s/g,""))){
+      closeList();
+      if(!lastWasHr&&html)html+="<hr>";
+      lastWasHr=true;continue;
+    }
+    lastWasHr=false;
+    if(m=line.match(/^#{1,6}\s+(.*)/)){closeList();html+="<h3>"+inline(m[1].replace(/\*\*/g,""))+"</h3>"}
+    else if(m=line.match(/^\*\*(.+)\*\*:?$/)){closeList();html+="<h3>"+inline(m[1])+"</h3>"}
     else if(m=line.match(/^>\s?(.*)/)){closeList();html+="<blockquote>"+inline(m[1])+"</blockquote>"}
-    else if(m=line.match(/^[-*•]\s+(.*)/)){if(list!=="ul"){closeList();html+="<ul>";list="ul"}html+="<li>"+inline(m[1])+"</li>"}
-    else if(m=line.match(/^\d+[.)]\s+(.*)/)){if(list!=="ol"){closeList();html+="<ol>";list="ol"}html+="<li>"+inline(m[1])+"</li>"}
+    else if(m=line.match(/^(\d{1,3})[.)]\s+(.*)/)){
+      const num=parseInt(m[1],10),content=m[2],next=nextNonBlank(i);
+      const looksHeading=content.length<=90&&!/^\d{1,3}[.)]\s/.test(next)&&next.length>content.length;
+      if(looksHeading){closeList();html+="<h3>"+num+". "+inline(content.replace(/\*\*/g,""))+"</h3>"}
+      else{
+        if(list!=="ol"){closeList();html+='<ol start="'+num+'">';list="ol"}
+        html+='<li value="'+num+'">'+inline(content)+"</li>";
+      }
+    }
+    else if(m=line.match(/^[-*•·+]\s+(.*)/)){
+      if(list!=="ul"){closeList();html+="<ul>";list="ul"}
+      html+="<li>"+inline(m[1])+"</li>";
+    }
     else{closeList();html+="<p>"+inline(line)+"</p>"}
   }
   closeList();
