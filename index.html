@@ -252,13 +252,13 @@ function splitChunks(text,max=1100){
 async function translateChunk(text){
   const q=encodeURIComponent(text);
   const attempts=[
-    ["https://api.jarvisclaw.ai/v1/chat/completions","auto/free"],
-    ["https://opencode.ai/zen/v1/chat/completions","deepseek-v4.1-flash-free"],
-    ["https://opencode.ai/zen/v1/chat/completions","mimo-v2.6-flash-free"],
-    ["https://api.llm7.io/v1/chat/completions","gemma4:31b"],
-    ["https://api.llm7.io/v1/chat/completions","gpt-oss:120b"],
-    ["https://text.pollinations.ai/openai","openai-fast"],
-    ["https://api.llm7.io/v1/chat/completions","gpt-oss:20b"]
+    ["JarvisClaw","https://api.jarvisclaw.ai/v1/chat/completions","auto/free"],
+    ["OpenCode Zen","https://opencode.ai/zen/v1/chat/completions","deepseek-v4.1-flash-free"],
+    ["OpenCode Zen","https://opencode.ai/zen/v1/chat/completions","mimo-v2.6-flash-free"],
+    ["LLM7","https://api.llm7.io/v1/chat/completions","gemma4:31b"],
+    ["LLM7","https://api.llm7.io/v1/chat/completions","gpt-oss:120b"],
+    ["Pollinations","https://text.pollinations.ai/openai","openai-fast"],
+    ["LLM7","https://api.llm7.io/v1/chat/completions","gpt-oss:20b"]
   ];
   let lastErr=null;
   for(const fn of attempts){
@@ -309,11 +309,11 @@ async function aiTranslateChunk(text){
     ["https://api.llm7.io/v1/chat/completions","mistral-Nemo-Instruct-2407"]
   ];
   let lastErr=null;
-  for(const [url,model] of attempts){
+  for(const [route,url,model] of attempts){
     try{
       const out=await aiCall(url,model,prompt);
       const fixed=out.replace(/sự biểu hiện/gi,"sự hiển lộ").replace(/Luật pháp/g,"Luật");
-      if(looksVietnamese(fixed,text))return fixed;
+      if(looksVietnamese(fixed,text)){aiTranslateChunk.lastRoute=route;return fixed}
       lastErr=new Error("bad output");
     }catch(e){lastErr=e}
   }
@@ -348,7 +348,7 @@ async function translateText(text){
     }
   }
   await Promise.all(Array.from({length:Math.min(useAI?2:3,chunks.length)},worker));
-  translateText.lastMode=useAI&&aiOk>0?"ai":"google";
+  translateText.lastMode=useAI&&aiOk>0?"ai":"google";translateText.lastRoute=useAI&&aiOk>0?(aiTranslateChunk.lastRoute||"AI"):"Google Translate";
   return out.join("\n\n");
 }
 function renderBody(text){
@@ -375,7 +375,7 @@ function openPost(p,fromCache){
   $("meta").innerHTML=
     (p.subreddit?"r/"+esc(p.subreddit):"Bài dán thủ công")+
     (p.author?" · u/"+esc(p.author):"")+
-    (fromCache?'<span class="badge">Đã lưu</span>':"")+(p.translateMode?'<span class="badge">'+(p.translateMode==="ai"?"Dịch AI":"Google Translate")+"</span>":"");
+    (fromCache?'<span class="badge">Đã lưu</span>':"")+(p.translateMode?'<span class="badge">'+(p.translateMode==="ai"?("Dịch AI"+(p.translateRoute?" · "+esc(p.translateRoute):"")):"Google Translate")+"</span>":"");
   $("titleVi").textContent=p.titleVi||"";
   $("titleOrig").textContent=p.titleOriginal||"";
   $("bodyVi").innerHTML=renderBody(p.bodyVi);
@@ -429,7 +429,7 @@ async function translateAndShow(raw,sourceUrl,postId){
   const titleVi=titleOriginal?await translateText(titleOriginal):"";
   const bodyVi=bodyOriginal?await translateText(bodyOriginal):"";
   const p={postId:postId||null,sourceUrl:sourceUrl||"",subreddit:raw.subreddit||"",author:raw.author||"",
-    titleOriginal,titleVi,bodyOriginal,bodyVi,translateMode:translateText.lastMode||"google",createdAt:Date.now()};
+    titleOriginal,titleVi,bodyOriginal,bodyVi,translateMode:translateText.lastMode||"google",translateRoute:translateText.lastRoute||"",createdAt:Date.now()};
   upsertHistory(p);openPost(p,false);
   return p;
 }
