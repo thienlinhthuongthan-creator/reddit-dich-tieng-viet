@@ -389,7 +389,6 @@ function renderBody(text){
     let m;
     if(/^[-=_*~•·]{3,}$/.test(line.replace(/\s/g,""))){
       closeList();
-      if(!lastWasHr&&html)html+="<hr>";
       lastWasHr=true;continue;
     }
     lastWasHr=false;
