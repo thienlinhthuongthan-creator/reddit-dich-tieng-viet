@@ -252,29 +252,13 @@ function splitChunks(text,max=1100){
 async function translateChunk(text){
   const q=encodeURIComponent(text);
   const attempts=[
-    async()=>{
-      const d=await fetchJson("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q="+q,25000);
-      if(!Array.isArray(d)||!Array.isArray(d[0]))throw new Error("bad");
-      return d[0].map(seg=>seg&&seg[0]?seg[0]:"").join("");
-    },
-    async()=>{
-      const d=await fetchJson("https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=vi&q="+q,25000);
-      if(Array.isArray(d)&&d[0]&&typeof d[0][0]==="string")return d[0][0];
-      if(Array.isArray(d)&&typeof d[0]==="string")return d[0];
-      throw new Error("bad");
-    },
-    async()=>{
-      const target="https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q="+q;
-      const d=await fetchJson("https://api.allorigins.win/raw?url="+encodeURIComponent(target),30000);
-      if(!Array.isArray(d)||!Array.isArray(d[0]))throw new Error("bad");
-      return d[0].map(seg=>seg&&seg[0]?seg[0]:"").join("");
-    },
-    async()=>{
-      const target="https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q="+q;
-      const d=await fetchJson("https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(target),30000);
-      if(!Array.isArray(d)||!Array.isArray(d[0]))throw new Error("bad");
-      return d[0].map(seg=>seg&&seg[0]?seg[0]:"").join("");
-    }
+    ["https://api.jarvisclaw.ai/v1/chat/completions","auto/free"],
+    ["https://opencode.ai/zen/v1/chat/completions","deepseek-v4.1-flash-free"],
+    ["https://opencode.ai/zen/v1/chat/completions","mimo-v2.6-flash-free"],
+    ["https://api.llm7.io/v1/chat/completions","gemma4:31b"],
+    ["https://api.llm7.io/v1/chat/completions","gpt-oss:120b"],
+    ["https://text.pollinations.ai/openai","openai-fast"],
+    ["https://api.llm7.io/v1/chat/completions","gpt-oss:20b"]
   ];
   let lastErr=null;
   for(const fn of attempts){
