@@ -96,6 +96,9 @@ h2.sec{font-size:18px;margin:26px 2px 4px}
 input[type=color]{width:100%;height:46px;border:1.5px solid var(--outline);border-radius:14px;background:var(--surface2);padding:4px;cursor:pointer}
 .swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:14px}
 .swatch{min-height:46px;border-radius:16px;padding:8px 10px;border:1.5px solid var(--outline);font-size:13px;font-weight:700;text-align:left}
+.ai-toggle{display:flex;align-items:center;gap:10px;margin-top:12px;padding:12px 14px;border:1.5px solid var(--outline);border-radius:16px;background:var(--surface2);cursor:pointer;font-weight:700}
+.ai-toggle input{width:22px;height:22px;accent-color:var(--primary);flex:none}
+.ai-toggle small{display:block;font-weight:500;color:var(--muted);margin-top:2px}
 footer{color:var(--muted);font-size:12.5px;text-align:center;line-height:1.7;margin-top:34px}
 </style>
 </head>
@@ -126,6 +129,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;line-height:1.7;mar
       <button class="ghost" id="pasteBtn">Dán link</button>
     </div>
     <button class="primary" id="goBtn">Dịch bài này</button>
+    <label class="ai-toggle"><input type="checkbox" id="aiMode" checked><span>Dịch hay bằng AI<small>Văn tự nhiên hơn, có thể chậm hơn. AI lỗi thì tự chuyển Google Translate.</small></span></label>
     <button class="ghost" id="manualToggle" style="width:100%;margin-top:10px">Dán nội dung thủ công</button>
     <p class="note">Bài mới đăng có thể chưa vào kho lưu trữ, khi đó trang sẽ báo và mở ô dán thủ công cho chị. Bài đã dịch được lưu ngay trên máy này, dán lại link cũ là mở bản đã lưu.</p>
     <div class="err" id="err"></div>
@@ -278,25 +282,87 @@ async function translateChunk(text){
   }
   throw lastErr||new Error("Dịch không thành công");
 }
-async function translateText(text){
+const LS_AI="reddit-dich-ai-v1";
+function aiEnabled(){const el=$("aiMode");return !el||el.checked}
+function groupChunks(text,max=4500){
+  const paras=cleanText(text).split(/\n{2,}/).map(x=>x.trim()).filter(Boolean);
+  const chunks=[];let cur="";
+  for(const para of paras){
+    if(para.length>max){
+      if(cur){chunks.push(cur);cur=""}
+      chunks.push(...splitChunks(para,Math.min(max,3000)));
+    }else if(cur&&(cur.length+2+para.length)>max){chunks.push(cur);cur=para}
+    else cur=cur?cur+"\n\n"+para:para;
+  }
+  if(cur)chunks.push(cur);
+  return chunks.length?chunks:[cleanText(text)];
+}
+async function aiCall(url,model,prompt,timeout=90000){
+  const ctl=new AbortController();const h=setTimeout(()=>ctl.abort(),timeout);
+  try{
+    const r=await fetch(url,{method:"POST",signal:ctl.signal,
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({model,messages:[{role:"user",content:prompt}],temperature:0.35})});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    const d=await r.json();
+    const out=d&&d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content;
+    if(!out||!out.trim())throw new Error("empty");
+    return out.trim();
+  }finally{clearTimeout(h)}
+}
+function looksVietnamese(out,src){
+  if(!out||out.length<Math.max(20,src.length*0.3))return false;
+  const marks=(out.match(/[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/gi)||[]).length;
+  return marks>=Math.max(3,out.length/120);
+}
+async function aiTranslateChunk(text){
+  const prompt="Dịch đoạn văn sau sang tiếng Việt thật hay, tự nhiên như người Việt viết, giữ nguyên ý, cảm xúc, đoạn văn và danh sách nếu có. Xưng hô chọn sao cho hợp ngữ cảnh và nhất quán trong cả đoạn, không bắt buộc một kiểu xưng hô nào. Không thêm ý, không bỏ ý, không giảng giải. Thuật ngữ Luật Giả Định dịch nhất quán: manifestation = sự hiển lộ, consciousness = ý thức, the Law = Luật, the 3D = thế giới 3D, assumption = giả định, state = trạng thái, SP = người mình thương (giữ nguyên SP nếu ngữ cảnh rõ). Chỉ trả bản dịch tiếng Việt.\n\n---\n"+text;
+  const attempts=[
+    ["https://api.llm7.io/v1/chat/completions","gpt-oss:20b"],
+    ["https://api.llm7.io/v1/chat/completions","gemma4:31b"],
+    ["https://text.pollinations.ai/openai","openai-fast"],
+    ["https://api.llm7.io/v1/chat/completions","mistral-Nemo-Instruct-2407"]
+  ];
+  let lastErr=null;
+  for(const [url,model] of attempts){
+    try{
+      const out=await aiCall(url,model,prompt);
+      if(looksVietnamese(out,text))return out;
+      lastErr=new Error("bad output");
+    }catch(e){lastErr=e}
+  }
+  throw lastErr||new Error("AI dịch không thành công");
+}
+async function googleTranslateText(text){
   const chunks=splitChunks(cleanText(text));
+  const out=[];
+  for(const c of chunks)out.push(await translateChunk(c));
+  return out.join("\n\n");
+}
+async function translateText(text){
+  const useAI=aiEnabled();
+  const chunks=useAI?groupChunks(text):splitChunks(cleanText(text));
   const out=new Array(chunks.length);
-  let next=0,done=0;
+  let next=0,done=0,aiOk=0;
   const showProgress=()=>{
     const el=$("loadingText");
     if(el)el.textContent=chunks.length>1
       ?"Đang dịch bài dài… "+done+"/"+chunks.length+" phần ("+Math.round(done/chunks.length*100)+"%)"
-      :"Đang lấy bài và dịch…";
+      :(useAI?"Đang dịch hay bằng AI…":"Đang lấy bài và dịch…");
   };
   showProgress();
   async function worker(){
     while(next<chunks.length){
       const i=next++;
-      out[i]=await translateChunk(chunks[i]);
+      if(useAI){
+        try{out[i]=await aiTranslateChunk(chunks[i]);aiOk++}
+        catch(e){out[i]=await googleTranslateText(chunks[i])}
+      }else out[i]=await translateChunk(chunks[i]);
       done++;showProgress();
     }
   }
-  await Promise.all(Array.from({length:Math.min(3,chunks.length)},worker));
+  await Promise.all(Array.from({length:Math.min(useAI?2:3,chunks.length)},worker));
+  translateText.lastMode=useAI&&aiOk>0?"ai":"google";
   return out.join("\n\n");
 }
 function renderBody(text){
@@ -377,7 +443,7 @@ async function translateAndShow(raw,sourceUrl,postId){
   const titleVi=titleOriginal?await translateText(titleOriginal):"";
   const bodyVi=bodyOriginal?await translateText(bodyOriginal):"";
   const p={postId:postId||null,sourceUrl:sourceUrl||"",subreddit:raw.subreddit||"",author:raw.author||"",
-    titleOriginal,titleVi,bodyOriginal,bodyVi,createdAt:Date.now()};
+    titleOriginal,titleVi,bodyOriginal,bodyVi,translateMode:translateText.lastMode||"google",createdAt:Date.now()};
   upsertHistory(p);openPost(p,false);
   return p;
 }
@@ -388,7 +454,16 @@ async function goFromLink(){
   const id=extractPostId(url);
   if(!id){showErr("Link này em chưa rút được mã bài. Chị dùng link dạng reddit.com/r/.../comments/... hoặc redd.it/... giúp em, hoặc dán nội dung thủ công ở dưới.");$("manual").style.display="block";return}
   const cached=history.find(h=>h.postId===id);
-  if(cached){openPost(cached,true);toast("Đã mở bản đã lưu");return}
+  if(cached&&!(aiEnabled()&&cached.translateMode!=="ai"&&cached.bodyOriginal)){openPost(cached,true);toast("Đã mở bản đã lưu");return}
+  if(cached){
+    setLoading(true);
+    try{
+      await translateAndShow({title:cached.titleOriginal,selftext:cached.bodyOriginal,subreddit:cached.subreddit,author:cached.author},cached.sourceUrl||url,id);
+      toast("Đã dịch lại bằng AI");
+    }catch(e){openPost(cached,true);toast("AI chưa dịch lại được, em mở bản đã lưu")}
+    finally{setLoading(false)}
+    return;
+  }
   setLoading(true);
   try{
     const post=await fetchPost(id);
@@ -531,6 +606,8 @@ try{
   const saved=JSON.parse(localStorage.getItem(LS_THEME)||"null");
   if(saved&&saved.bg&&saved.text)applyTheme(saved.bg,saved.text,false);
 }catch(e){}
+try{const aiSaved=localStorage.getItem(LS_AI);if(aiSaved!==null)$("aiMode").checked=aiSaved==="1"}catch(e){}
+$("aiMode").addEventListener("change",e=>{try{localStorage.setItem(LS_AI,e.target.checked?"1":"0")}catch(err){}});
 renderHistory();applyFont();syncClear();
 </script>
 </body>
