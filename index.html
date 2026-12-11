@@ -261,13 +261,29 @@ function splitChunks(text,max=1100){
 async function translateChunk(text){
   const q=encodeURIComponent(text);
   const attempts=[
-    ["JarvisClaw","https://api.jarvisclaw.ai/v1/chat/completions","auto/free"],
-    ["OpenCode Zen","https://opencode.ai/zen/v1/chat/completions","deepseek-v4.1-flash-free"],
-    ["OpenCode Zen","https://opencode.ai/zen/v1/chat/completions","mimo-v2.6-flash-free"],
-    ["LLM7","https://api.llm7.io/v1/chat/completions","gemma4:31b"],
-    ["LLM7","https://api.llm7.io/v1/chat/completions","gpt-oss:120b"],
-    ["Pollinations","https://text.pollinations.ai/openai","openai-fast"],
-    ["LLM7","https://api.llm7.io/v1/chat/completions","gpt-oss:20b"]
+    async()=>{
+      const d=await fetchJson("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q="+q,25000);
+      if(!Array.isArray(d)||!Array.isArray(d[0]))throw new Error("bad");
+      return d[0].map(seg=>seg&&seg[0]?seg[0]:"").join("");
+    },
+    async()=>{
+      const d=await fetchJson("https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=vi&q="+q,25000);
+      if(Array.isArray(d)&&d[0]&&typeof d[0][0]==="string")return d[0][0];
+      if(Array.isArray(d)&&typeof d[0]==="string")return d[0];
+      throw new Error("bad");
+    },
+    async()=>{
+      const target="https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q="+q;
+      const d=await fetchJson("https://api.allorigins.win/raw?url="+encodeURIComponent(target),30000);
+      if(!Array.isArray(d)||!Array.isArray(d[0]))throw new Error("bad");
+      return d[0].map(seg=>seg&&seg[0]?seg[0]:"").join("");
+    },
+    async()=>{
+      const target="https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q="+q;
+      const d=await fetchJson("https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(target),30000);
+      if(!Array.isArray(d)||!Array.isArray(d[0]))throw new Error("bad");
+      return d[0].map(seg=>seg&&seg[0]?seg[0]:"").join("");
+    }
   ];
   let lastErr=null;
   for(const fn of attempts){
@@ -311,11 +327,15 @@ function looksVietnamese(out,src){
 async function aiTranslateChunk(text){
   const prompt="Dịch đoạn văn sau sang tiếng Việt thật hay, tự nhiên như người Việt viết, giữ nguyên ý, cảm xúc, đoạn văn và danh sách nếu có. Xưng hô chọn sao cho hợp ngữ cảnh và nhất quán trong cả đoạn, không bắt buộc một kiểu xưng hô nào. Không thêm ý, không bỏ ý, không giảng giải. Thuật ngữ Luật Giả Định dịch nhất quán: manifestation = sự hiển lộ, consciousness = ý thức, the Law = Luật, the 3D = thế giới 3D, assumption = giả định, state = trạng thái, SP = người mình thương (giữ nguyên SP nếu ngữ cảnh rõ). Chỉ trả bản dịch tiếng Việt.\n\n---\n"+text;
   const attempts=[
-    ["https://api.llm7.io/v1/chat/completions","gemma4:31b"],
-    ["https://api.llm7.io/v1/chat/completions","gpt-oss:120b"],
-    ["https://api.llm7.io/v1/chat/completions","gpt-oss:20b"],
-    ["https://text.pollinations.ai/openai","openai-fast"],
-    ["https://api.llm7.io/v1/chat/completions","mistral-Nemo-Instruct-2407"]
+    ["JarvisClaw","https://api.jarvisclaw.ai/v1/chat/completions","auto/free"],
+    ["OpenCode Zen","https://opencode.ai/zen/v1/chat/completions","deepseek-v4.1-flash-free"],
+    ["OpenCode Zen","https://opencode.ai/zen/v1/chat/completions","mimo-v2.6-flash-free"],
+    ["OVH","https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions","Qwen3.5-9B"],
+    ["OVH","https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions","Mistral-Small-3.2-24B-Instruct-2506"],
+    ["LLM7","https://api.llm7.io/v1/chat/completions","gemma4:31b"],
+    ["LLM7","https://api.llm7.io/v1/chat/completions","gpt-oss:120b"],
+    ["Pollinations","https://text.pollinations.ai/openai","openai-fast"],
+    ["LLM7","https://api.llm7.io/v1/chat/completions","gpt-oss:20b"]
   ];
   let lastErr=null;
   for(const [route,url,model] of attempts){
