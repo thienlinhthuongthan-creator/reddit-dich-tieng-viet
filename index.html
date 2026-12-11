@@ -152,6 +152,14 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;line-height:1.7;mar
     <h2 id="titleVi"></h2>
     <p id="titleOrig"></p>
     <div id="bodyVi"></div>
+    <div id="editor" style="display:none;margin-top:16px">
+      <label for="editTitle">Tiêu đề tiếng Việt</label>
+      <input id="editTitle" type="text">
+      <label for="editBody">Nội dung bản dịch</label>
+      <textarea id="editBody" rows="18"></textarea>
+      <button class="primary" id="saveEdit">Lưu bản sửa</button>
+      <button class="ghost" id="cancelEdit" style="width:100%;margin-top:10px">Huỷ sửa</button>
+    </div>
   </article>
 
   <div class="hist-head">
@@ -165,6 +173,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;line-height:1.7;mar
 
 <nav class="toolbar" id="toolbar">
   <button id="closeToolbar">Đóng</button>
+  <button id="editBtn">Sửa</button>
   <button id="copyBtn">Sao chép</button>
   <button id="txtBtn">Tải .txt</button>
   <a id="origLink" href="#" target="_blank" rel="noopener">Bài gốc</a>
@@ -268,7 +277,7 @@ async function translateChunk(text){
 }
 const LS_AI="reddit-dich-ai-v1";
 function aiEnabled(){const el=$("aiMode");return !el||el.checked}
-function groupChunks(text,max=4500){
+function groupChunks(text,max=3000){
   const paras=cleanText(text).split(/\n{2,}/).map(x=>x.trim()).filter(Boolean);
   const chunks=[];let cur="";
   for(const para of paras){
@@ -286,7 +295,7 @@ async function aiCall(url,model,prompt,timeout=90000){
   try{
     const r=await fetch(url,{method:"POST",signal:ctl.signal,
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({model,messages:[{role:"user",content:prompt}],temperature:0.35})});
+      body:JSON.stringify({model,messages:[{role:"user",content:prompt}],temperature:0.35,max_tokens:6000})});
     if(!r.ok)throw new Error("HTTP "+r.status);
     const d=await r.json();
     const out=d&&d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content;
@@ -295,7 +304,7 @@ async function aiCall(url,model,prompt,timeout=90000){
   }finally{clearTimeout(h)}
 }
 function looksVietnamese(out,src){
-  if(!out||out.length<Math.max(20,src.length*0.3))return false;
+  if(!out||out.length<Math.max(20,src.length*0.55))return false;
   const marks=(out.match(/[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/gi)||[]).length;
   return marks>=Math.max(3,out.length/120);
 }
@@ -380,7 +389,7 @@ function openPost(p,fromCache){
   $("titleOrig").textContent=p.titleOriginal||"";
   $("bodyVi").innerHTML=renderBody(p.bodyVi);
   applyFont();
-  $("reader").style.display="block";
+  $("editor").style.display="none";$("reader").style.display="block";
   $("toolbar").style.display="flex";
   const orig=$("origLink");
   if(p.sourceUrl){orig.href=p.sourceUrl;orig.style.display="flex"}else orig.style.display="none";
@@ -504,6 +513,25 @@ function closeReader(){
 }
 $("closeReader").onclick=closeReader;
 $("closeToolbar").onclick=closeReader;
+$("editBtn").onclick=()=>{
+  if(!current)return;
+  $("editTitle").value=current.titleVi||"";
+  $("editBody").value=current.bodyVi||"";
+  $("editor").style.display="block";
+  $("editor").scrollIntoView({behavior:"smooth",block:"start"});
+  $("editBody").focus();
+};
+$("cancelEdit").onclick=()=>{$("editor").style.display="none"};
+$("saveEdit").onclick=()=>{
+  if(!current)return;
+  current.titleVi=$("editTitle").value.trim();
+  current.bodyVi=$("editBody").value.trim();
+  current.editedAt=Date.now();
+  upsertHistory(current);
+  $("editor").style.display="none";
+  openPost(current,true);
+  toast("Đã lưu bản sửa của chị");
+};
 $("copyBtn").onclick=async()=>{
   if(!current)return;
   try{await navigator.clipboard.writeText(translationText(current));toast("Đã sao chép cả tiêu đề + nội dung")}
